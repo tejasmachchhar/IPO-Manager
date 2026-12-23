@@ -4,7 +4,93 @@ Only actually executed tests are recorded as PASS/FAIL. Planned or
 compile-verified-only tests are recorded as NOT RUN with the reason.
 Full plan: `docs/TESTING_STRATEGY.md`.
 
-## Final verification — executed 2026-12-20
+## Release 1.0.0 verification — CI, executed 2026-12-23
+
+GitHub Actions run [`51257090417`](https://github.com/tejasmachchhar/IPO-Manager/actions/runs/51257090417)
+on `master` commit `7d4dd32` (Ubuntu runner, Temurin JDK 17).
+
+| Job | Result | Duration | Evidence |
+|---|---|---|---|
+| Unit tests, lint & debug build | **PASS** | 1m21s | 73 JVM tests, 0 failures (`testDebugUnitTest`); `lintDebug` — 0 errors, 19 warnings; `assembleDebug` succeeded |
+| Instrumented & Compose UI tests (emulator) | **PASS** | 3m23s | 14 tests, 0 failures, 0 errors, 0 skipped on API 35 `google_apis` x86_64 Pixel 6 emulator |
+| Signed release APK, smoke test & GitHub Release | **PASS** | 3m07s | `lintRelease` succeeded; signed minified release APK built; `apksigner verify` succeeded (V2 scheme); `zipalign -c 4` succeeded; release APK smoke test on emulator passed |
+
+### 1. JVM unit/integration tests
+
+Command (CI): `./gradlew :app:testDebugUnitTest --no-daemon --max-workers=2 --console=plain`
+Result: **73 tests, 0 failures, 0 ignored** (same suites as the 2026-12-20
+table below: `MoneyTest` 3, `FinancialEngineTest` 22, `ValidationEngineTest`
+13, `SchemaSqlTest` 3, `CsvTest` 5, `BackupCodecTest` 7,
+`ImportRowValidatorTest` 20).
+
+### 2. Emulator instrumented & Compose UI tests
+
+Command (CI): `./gradlew :app:connectedDebugAndroidTest --no-daemon --max-workers=2 --console=plain`
+Emulator: API 35, `google_apis`, x86_64, Pixel 6 profile (`emulator-5554`).
+Result: **14 tests, 0 failures, 0 errors, 0 skipped**.
+
+| Class / test | Result | Coverage |
+|---|---|---|
+| `LedgerRepositoryTest` (8) | PASS | Same runtime coverage as 2026-12-20 table |
+| `BackupRestoreInstrumentedTest` (1) | PASS | WAL checkpoint/backup, validation, restore with safety copy, reopen |
+| `ImportServiceInstrumentedTest` (2) | PASS | Allotment update by code, duplicate allotment error, warning/error import semantics |
+| `CoreFlowUiTest.bottomNavigationOpensCoreScreens` | PASS | Home → IPOs → Applications → Funds → More via bottom navigation; expected actions/headers appear on each screen |
+| `CoreFlowUiTest.createIpoThroughForm` | PASS | IPOs → Add IPO form, enter name/price/lot, Save; `IPO0001` and saved name appear in list |
+| `CoreFlowUiTest.sampleDataDashboardAndReconciliationAreHealthy` | PASS | More → Settings → Load sample data; dashboard shows 52,320.00 / +2,075.00 / 25,000.00; Reconciliation shows Reconciled ₹0.00; Reports opens Overview |
+
+Issues found and fixed while getting the UI suite green:
+- Compose test queries updated to inspect the unmerged semantics tree for
+  Material 3 `ExtendedFloatingActionButton`/content descriptions; stable
+  `nav-<label>` test tags added to `NavigationBarItem`s.
+- Real app bug caught by `createIpoThroughForm`: `onSaved` called
+  `nav.popBackStack()` after async Room work and could run off the main thread
+  ("setCurrentState must be called on the main thread"). `AppNavHost.kt` now
+  posts navigation to the main looper (`popBackOnMain`).
+- Adaptive launcher icons gained `<monochrome>` entries, removing the two
+  `MonochromeLauncherIcon` lint warnings.
+
+### 3. Android lint
+
+| Task | Result |
+|---|---|
+| `lintDebug` (CI) | **PASS** — 0 errors, 19 warnings (report downloaded from `lint-and-test-reports` artifact) |
+| `lintRelease` (CI) | **PASS** — BUILD SUCCESSFUL |
+
+### 4. Signed release APK build & verification (CI)
+
+Steps executed on `master` (dry run; publishes nothing) and wired for `v*` tags:
+
+- `app/proguard-rules.pro` applied with R8 (`isMinifyEnabled = true`,
+  `isShrinkResources = true`, `isDebuggable = false`).
+- `apksigner verify --verbose --print-certs`: **Verifies**; V2 scheme `true`;
+  signer certificate SHA-256 digest
+  `a6e528dc459b1d5578046e4e46198d4c7882ce8656269440c4e9709092e8bc28`.
+- `zipalign -c 4`: passed.
+- Dry-run artifact `IPO-Manager-1.0.0-master.apk` (2,012,030 bytes), SHA-256
+  `e936d6b71cc34de9834b8c2d423a192a87b0a39400ed55269ba4d4031f7c8b89`.
+  The tag run produces the same APK as `IPO-Manager-1.0.0.apk`; the published
+  hash is on the GitHub Release.
+- Release APK smoke test (`scripts/smoke_release_apk.sh`) on API 35 Pixel 6
+  emulator: `adb install -r` → **Success**; `am start -W` launched
+  `com.ipomanager.app/.MainActivity`; UI hierarchy contained "IPO Manager";
+  process alive (pid 2075); no `FATAL EXCEPTION` / crash in logcat.
+
+### 5. Not run / remaining verification limits (release 1.0.0)
+
+| Area | Status | Reason |
+|---|---|---|
+| SAF document picker flows (manual backup/restore file, CSV export/import, PDF export, scheduled backup destination) | **NOT RUN** on device | System picker/UI flow needs a physical device; core backup/restore/import bytes are covered by instrumented tests. Checklist: `docs/RELEASE_CHECKLIST.md` §6 |
+| WorkManager scheduled backup execution / reboot persistence | **NOT RUN** on device | Needs a device with persisted SAF URI permission. Checklist: `docs/RELEASE_CHECKLIST.md` §6 |
+| Physical-device smoke of the release APK | **NOT RUN** | Emulator launch smoke passed in CI; manual checklist awaits a physical device |
+| Room migration tests | **NOT RUN** | Only schema v1 exists; no migration applies yet |
+| Play Store delivery | **NOT PLANNED** | Distribution is GitHub Releases APK |
+
+## On-device verification — executed 2026-12-20
+
+> Historical snapshot from the local `emulator-5554` session (debug APK).
+> Items marked NOT COMPLETED / NOT RUN there were later addressed by the CI
+> run above (lint, automated Compose UI tests, release APK). SAF/WorkManager
+> manual checks remain not run.
 
 ### 1. JVM unit/integration tests
 
@@ -138,3 +224,8 @@ No production code existed; 0 tests executed.
 - 2026-12-20 — On-device runtime verification with adb (`emulator-5554`):
   8 repository + 1 backup/restore + 2 import tests = 11/11 PASS; manual adb UI
   smoke (sample data, dashboard, reconciliation, IPO add/edit) PASS.
+- 2026-12-23 — Release 1.0.0 CI verification (`51257090417`, commit `7d4dd32`):
+  73 JVM tests PASS; `lintDebug` 0 errors/19 warnings; 14 emulator tests
+  (11 runtime + 3 Compose UI) PASS; `lintRelease` PASS; signed release APK
+  verified with `apksigner`/`zipalign` and smoke-tested on API 35 emulator.
+  Manual SAF/WorkManager/PDF physical-device checks remain NOT RUN.

@@ -14,7 +14,7 @@ Updated after every phase. Status vocabulary: `DONE`, `PARTIAL`, `PENDING`,
 | 4 | Allotment, share sales, bank credits, P/L | **DONE (domain formulas + on-device repository runtime tests pass)** |
 | 5 | Dashboard, reports, P&L, history, filters | **DONE (domain report tests pass; manual dashboard UI smoke pass on device)** |
 | 6 | Audit UI, backup/restore, CSV import/export, PDF, migrations | **DONE (codec/validator/SQL + on-device backup/restore and import tests pass; SAF picker/WorkManager UI flows not yet manually verified)** |
-| 7 | Final QA, release APK | **PARTIAL** — debug APK assembles; 73 JVM tests + 11 on-device instrumented tests pass; manual adb UI smoke pass; lint, SAF picker/WorkManager manual checks, automated Compose UI tests and release APK remain |
+| 7 | Final QA, release APK | **DONE** — v1.0.0 release pipeline in place: 73 JVM tests, `lintDebug` (0 errors, 19 warnings), 14 emulator tests (11 runtime + 3 Compose UI), `lintRelease`, signed/minified release APK verified with `apksigner`/`zipalign`, release APK launch smoke test on emulator, GitHub Release workflow (`v*` tags). Manual physical-device SAF/WorkManager/PDF checks documented in `docs/RELEASE_CHECKLIST.md` §6 and **NOT RUN** |
 
 ## Implemented work
 
@@ -83,40 +83,53 @@ Updated after every phase. Status vocabulary: `DONE`, `PARTIAL`, `PENDING`,
   permission requested.
 - In-app Help & Data Dictionary; USER_GUIDE and docs aligned with implementation.
 
-## Verification status (executed on 2026-12-20)
+## Release 1.0.0 components
+
+- **Signing**: `app/build.gradle.kts` reads optional gitignored
+  `keystore.properties`; release build is minified/shunk with R8 and
+  `isDebuggable = false`; `app/proguard-rules.pro` keeps app/Worker entry points
+  and enum values. Keystore and secrets live outside the repo; procedure in
+  `docs/RELEASE_CHECKLIST.md`.
+- **CI/CD**: `.github/workflows/android.yml` with jobs `unit-tests`
+  (`testDebugUnitTest`, `lintDebug`, `assembleDebug`), `instrumented-tests`
+  (API 35 emulator `connectedDebugAndroidTest`, now including `CoreFlowUiTest`)
+  and `release` (runs on `master` as dry run and on `v*` tags to publish):
+  signing config from secrets, `lintRelease`, `assembleRelease`,
+  `apksigner`/`zipalign` verification, SHA-256, signed-APK emulator smoke test
+  (`scripts/smoke_release_apk.sh`), GitHub Release assets
+  `IPO-Manager-X.Y.Z.apk` + `SHA256SUMS.txt`.
+- **Compose UI tests**: `CoreFlowUiTest` covers bottom navigation, IPO form
+  save flow, sample data load, dashboard metrics, reconciliation and reports.
+  Nav items have `nav-<label>` test tags. The suite caught and led to a fix
+  in `AppNavHost.kt` (form-save navigation now runs on the main looper).
+- **Release v1.0.0**: tag push builds and publishes the signed APK via GitHub
+  Releases (no Play Store distribution).
+
+## Verification status — CI, executed 2026-12-23 (run 51257090417, `7d4dd32`)
 
 | Area | Result |
 |---|---|
-| `./gradlew :app:testDebugUnitTest --console=plain --no-daemon --max-workers=1` | **PASS** — 73 tests, 0 failures, 0 errors, 0 skipped |
-| `MoneyTest` (3) | PASS |
-| `FinancialEngineTest` (22) | PASS — workbook vectors, statuses, overrides, release rounding, reports, P&L, history |
-| `ValidationEngineTest` (13) | PASS |
-| `SchemaSqlTest` (3, real SQLite via sqlite-jdbc) | PASS — 13 tables, TEXT money, FK RESTRICT, unique allotment, audit append-only triggers |
-| `CsvTest` (5) | PASS |
-| `BackupCodecTest` (7) | PASS |
-| `ImportRowValidatorTest` (20) | PASS — overselling, batch accumulation, duplicates, warnings/errors, allotment update/move, money/time/date rules |
-| `./gradlew :app:compileDebugAndroidTestKotlin :app:assembleDebug` | PASS — debug APK `app/build/outputs/apk/debug/app-debug.apk` (~18.5 MB) |
-| `./gradlew :app:connectedDebugAndroidTest` on `emulator-5554` | **PASS** — 11/11 runtime tests (8 `LedgerRepositoryTest`, 1 `BackupRestoreInstrumentedTest`, 2 `ImportServiceInstrumentedTest`) |
-| Manual adb UI smoke on `emulator-5554` | **PASS** — install/launch, bottom nav, More, Settings sample data, Dashboard metrics, Reconciliation ₹0.00, IPO add/edit (`IPO0003`) |
-| Android lint | NOT COMPLETED — interrupted during `lintAnalyzeDebug` on memory-constrained host |
-| Automated Compose UI tests | NOT RUN — manual adb smoke only |
-| SAF picker / WorkManager periodic backup UI flows | NOT RUN end-to-end — core backup/restore/import bytes verified instrumented |
-| Release APK | Not built — only debug APK; release signing and remaining manual/runtime checks pending |
+| `testDebugUnitTest` (CI) | **PASS** — 73 tests, 0 failures, 0 errors, 0 skipped |
+| `lintDebug` (CI) | **PASS** — 0 errors, 19 warnings |
+| `assembleDebug` (CI) | **PASS** |
+| `connectedDebugAndroidTest` on API 35 Pixel 6 emulator (CI) | **PASS** — 14/14 tests: 8 `LedgerRepositoryTest`, 1 `BackupRestoreInstrumentedTest`, 2 `ImportServiceInstrumentedTest`, 3 `CoreFlowUiTest` |
+| `lintRelease` (CI) | **PASS** |
+| `assembleRelease` + `apksigner verify` + `zipalign -c 4` (CI) | **PASS** — signed V2 APK, certificate SHA-256 `a6e528dc…e8bc28` |
+| Signed release APK emulator smoke test (CI) | **PASS** — installed, launched, Home rendered, no crash in logcat |
+| Manual adb UI smoke on `emulator-5554` (2026-12-20, debug APK) | **PASS** — install/launch, bottom nav, More, Settings sample data, Dashboard metrics, Reconciliation ₹0.00, IPO add/edit (`IPO0003`) |
+| SAF picker flows (backup/restore, CSV/PDF export, CSV import) | **NOT RUN** on device — checklist in `docs/RELEASE_CHECKLIST.md` §6 |
+| WorkManager periodic scheduled backup | **NOT RUN** on device — worker compiles; needs device with persisted SAF URI, see checklist |
 
 ## Known gaps / open verification items
 
-- Automated Compose UI tests and full UI runtime/accessibility checks have not
-  been added; manual adb smoke covered navigation, sample data, dashboard,
-  reconciliation and IPO add/edit.
-- SAF document picker flows (manual backup/restore file, CSV/PDF export, CSV
-  import file, scheduled backup destination) and WorkManager periodic backup
-  execution/reboot persistence still need manual/UI on-device verification.
-  The underlying backup/restore bytes and real SQLite restore were executed by
-  `BackupRestoreInstrumentedTest`; import/update/warning semantics were executed
-  by `ImportServiceInstrumentedTest`.
-- Android lint has not completed on this memory-constrained host.
+- Manual physical-device checks for SAF pickers (`.ipobak` backup/restore, CSV
+  export/import, PDF export) and WorkManager scheduled backup execution/reboot
+  persistence have not been executed; a step-by-step checklist is provided in
+  `docs/RELEASE_CHECKLIST.md` §6. Core backup/restore bytes and real SQLite
+  restore are verified by `BackupRestoreInstrumentedTest`; import/update/warning
+  semantics by `ImportServiceInstrumentedTest`.
 - Only schema v1 exists; no migration test applies yet.
-- No release signing configured; debug APK only.
+- `lintDebug` reports 19 warnings (0 errors); `lintRelease` passes.
 
 ## Failed tests
 

@@ -1,5 +1,43 @@
 # Changelog
 
+## [1.0.0] — 2026-12-23 — Production release
+
+### Added
+- Release signing config in `app/build.gradle.kts` from optional gitignored
+  `keystore.properties`; release build is non-debuggable, minified and
+  resource-shunk with R8; `app/proguard-rules.pro` keeps app/Worker entry
+  points and enum values.
+- GitHub Actions workflow `.github/workflows/android.yml`:
+  - `unit-tests`: 73 JVM tests, `lintDebug`, `assembleDebug`, report artifacts;
+  - `instrumented-tests`: API 35 Pixel 6 emulator `connectedDebugAndroidTest`;
+  - `release`: dry run on `master` and publish on `v*` tags — writes signing
+    config from secrets, runs `lintRelease`, builds signed APK, verifies with
+    `apksigner`/`zipalign`, generates `SHA256SUMS.txt`, smoke-tests the signed
+    APK on an emulator (`scripts/smoke_release_apk.sh`), uploads artifact and
+    creates a GitHub Release with APK + checksum.
+- Compose UI smoke tests `CoreFlowUiTest` (bottom navigation, IPO form save,
+  sample data dashboard/reconciliation/reports) and `nav-<label>` test tags in
+  `AppNavHost.kt`; `AppTextField` test tags for form testing.
+- `<monochrome>` adaptive launcher icons.
+- `docs/RELEASE_CHECKLIST.md` covering signing/keystore, secrets, CI pipeline,
+  tag/release procedure, artifact verification, debug→release migration caveat
+  and a manual physical-device smoke checklist (SAF/WorkManager/PDF).
+
+### Fixed
+- Form-save callbacks (`onSaved`) now navigate via the main looper
+  (`popBackOnMain` in `AppNavHost.kt`), fixing possible off-main-thread
+  navigation lifecycle updates caught by the Compose UI test.
+
+### Verification (CI run 51257090417 on `master` `7d4dd32`)
+- `testDebugUnitTest` — 73/73 PASS.
+- `lintDebug` — PASS (0 errors, 19 warnings); `lintRelease` — PASS.
+- Emulator API 35 suite — 14/14 PASS (11 runtime + 3 Compose UI).
+- Signed release APK built, `apksigner` V2 verified, `zipalign -c 4` passed,
+  and the signed APK installed/launched/rendered Home without crashes on the
+  emulator.
+- Manual SAF/WorkManager/PDF physical-device checks remain NOT RUN (see
+  `docs/RELEASE_CHECKLIST.md` §6).
+
 ## [Phase 0] — 2026-12-19 — Requirements & architecture (design only)
 
 ### Added
