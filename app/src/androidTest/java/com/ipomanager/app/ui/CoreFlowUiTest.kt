@@ -48,7 +48,7 @@ class CoreFlowUiTest {
     private fun waitForText(text: String, substring: Boolean = false, timeoutMillis: Long = 20_000) {
         try {
             composeRule.waitUntil(timeoutMillis) {
-                composeRule.onAllNodesWithText(text, substring = substring)
+                composeRule.onAllNodesWithText(text, substring = substring, useUnmergedTree = true)
                     .fetchSemanticsNodes().isNotEmpty()
             }
         } catch (e: Throwable) {
@@ -91,7 +91,7 @@ class CoreFlowUiTest {
         waitForText("IPO Manager")
         clickNav("IPOs")
         waitForText("Add IPO")
-        composeRule.onNodeWithText("Add IPO").performClick()
+        composeRule.onNodeWithText("Add IPO", useUnmergedTree = true).performClick()
         waitForText("Issue details")
 
         composeRule.onNodeWithTag("IPO name *").performScrollTo().performTextInput("UI Smoke IPO")
