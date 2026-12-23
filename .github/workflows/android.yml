@@ -146,32 +146,9 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: |
-            set -eu
-            APK="$(ls IPO-Manager-*.apk | head -1)"
-            adb install -r "$APK"
-            adb logcat -c
-            adb shell am start -W -n com.ipomanager.app/.MainActivity
-            rendered=0
-            for i in $(seq 1 30); do
-              if adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 \
-                && adb shell cat /sdcard/window.xml | grep -q "IPO Manager"; then
-                rendered=1
-                break
-              fi
-              sleep 1
-            done
-            if [ "$rendered" -ne 1 ]; then
-              echo "::error::Release APK did not render the Home screen"
-              adb logcat -d | tail -100
-              exit 1
-            fi
-            if adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime: Process: com.ipomanager.app"; then
-              echo "::error::Crash detected in release APK logcat"
-              exit 1
-            fi
-            adb shell pidof com.ipomanager.app
-            echo "Release APK launched and rendered Home with no crashes"
+          # The runner executes script lines in separate shells, so run the
+          # smoke steps from one script file instead.
+          script: bash scripts/smoke_release_apk.sh
       - name: Upload release artifacts
         uses: actions/upload-artifact@v4
         with:
