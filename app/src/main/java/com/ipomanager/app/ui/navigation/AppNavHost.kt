@@ -1,5 +1,7 @@
 package com.ipomanager.app.ui.navigation
 
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
@@ -103,6 +105,15 @@ fun AppNavHost(
     val nav = rememberNavController()
     val repo = viewModel.repo
     val appBottomBar: @Composable () -> Unit = { AppBottomBar(nav) }
+    // Form callbacks can run after async Room work; navigation lifecycle
+    // transitions must always be applied on the main thread.
+    fun popBackOnMain() {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            nav.popBackStack()
+        } else {
+            Handler(Looper.getMainLooper()).post { nav.popBackStack() }
+        }
+    }
 
     NavHost(navController = nav, startDestination = "home") {
         composable("home") {
@@ -149,7 +160,7 @@ fun AppNavHost(
                 ipoId = rawId.takeIf { it > 0 },
                 repo = repo,
                 onBack = { nav.popBackStack() },
-                onSaved = { nav.popBackStack() },
+                onSaved = { popBackOnMain() },
             )
         }
 
@@ -198,7 +209,7 @@ fun AppNavHost(
                 presetIpoId = presetIpo,
                 repo = repo,
                 onBack = { nav.popBackStack() },
-                onSaved = { nav.popBackStack() },
+                onSaved = { popBackOnMain() },
             )
         }
 
@@ -234,7 +245,7 @@ fun AppNavHost(
             val raw = entry.arguments?.getLong("id") ?: -1L
             TransferFormScreen(
                 state = state, transferId = raw.takeIf { it > 0 }, repo = repo,
-                onBack = { nav.popBackStack() }, onSaved = { nav.popBackStack() },
+                onBack = { nav.popBackStack() }, onSaved = { popBackOnMain() },
             )
         }
         composable(
@@ -248,7 +259,7 @@ fun AppNavHost(
             val presetApp = entry.arguments?.getLong("appId")?.takeIf { it > 0 }
             AllocationFormScreen(
                 state = state, allocationId = raw.takeIf { it > 0 }, presetAppId = presetApp, repo = repo,
-                onBack = { nav.popBackStack() }, onSaved = { nav.popBackStack() },
+                onBack = { nav.popBackStack() }, onSaved = { popBackOnMain() },
             )
         }
         composable(
@@ -262,7 +273,7 @@ fun AppNavHost(
             val presetApp = entry.arguments?.getLong("appId")?.takeIf { it > 0 }
             RefundFormScreen(
                 state = state, refundId = raw.takeIf { it > 0 }, presetAppId = presetApp, repo = repo,
-                onBack = { nav.popBackStack() }, onSaved = { nav.popBackStack() },
+                onBack = { nav.popBackStack() }, onSaved = { popBackOnMain() },
             )
         }
         composable(
@@ -272,7 +283,7 @@ fun AppNavHost(
             val raw = entry.arguments?.getLong("id") ?: -1L
             ReturnFormScreen(
                 state = state, returnId = raw.takeIf { it > 0 }, repo = repo,
-                onBack = { nav.popBackStack() }, onSaved = { nav.popBackStack() },
+                onBack = { nav.popBackStack() }, onSaved = { popBackOnMain() },
             )
         }
 
@@ -308,7 +319,7 @@ fun AppNavHost(
             val raw = entry.arguments?.getLong("id") ?: -1L
             AccountFormScreen(
                 state = state, accountId = raw.takeIf { it > 0 }, repo = repo,
-                onBack = { nav.popBackStack() }, onSaved = { nav.popBackStack() },
+                onBack = { nav.popBackStack() }, onSaved = { popBackOnMain() },
             )
         }
         composable("allotments") {
@@ -330,7 +341,7 @@ fun AppNavHost(
             val presetApp = entry.arguments?.getLong("appId")?.takeIf { it > 0 }
             AllotmentFormScreen(
                 state = state, allotmentId = raw.takeIf { it > 0 }, presetAppId = presetApp, repo = repo,
-                onBack = { nav.popBackStack() }, onSaved = { nav.popBackStack() },
+                onBack = { nav.popBackStack() }, onSaved = { popBackOnMain() },
             )
         }
         composable("sales") {
@@ -353,7 +364,7 @@ fun AppNavHost(
             val presetApp = entry.arguments?.getLong("appId")?.takeIf { it > 0 }
             SaleFormScreen(
                 state = state, saleId = raw.takeIf { it > 0 }, presetAppId = presetApp, repo = repo,
-                onBack = { nav.popBackStack() }, onSaved = { nav.popBackStack() },
+                onBack = { nav.popBackStack() }, onSaved = { popBackOnMain() },
             )
         }
         composable("credits") {
@@ -376,7 +387,7 @@ fun AppNavHost(
             val presetSale = entry.arguments?.getLong("saleId")?.takeIf { it > 0 }
             CreditFormScreen(
                 state = state, creditId = raw.takeIf { it > 0 }, presetSaleId = presetSale, repo = repo,
-                onBack = { nav.popBackStack() }, onSaved = { nav.popBackStack() },
+                onBack = { nav.popBackStack() }, onSaved = { popBackOnMain() },
             )
         }
         composable("reports") { ReportsScreen(state = state, onBack = { nav.popBackStack() }) }
