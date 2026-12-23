@@ -54,27 +54,31 @@ class CoreFlowUiTest {
         composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text))
     }
 
+    private fun clickByContentDescription(description: String) {
+        composeRule.onNodeWithContentDescription(description, useUnmergedTree = true).performClick()
+    }
+
     @Test
     fun bottomNavigationOpensCoreScreens() {
         waitForText("IPO Manager")
 
-        composeRule.onNodeWithContentDescription("IPOs").performClick()
+        clickByContentDescription("IPOs")
         waitForText("Add IPO")
 
-        composeRule.onNodeWithContentDescription("Applications").performClick()
+        clickByContentDescription("Applications")
         waitForText("Add Application")
 
-        composeRule.onNodeWithContentDescription("Funds").performClick()
+        clickByContentDescription("Funds")
         waitForText("Record transfer")
 
-        composeRule.onNodeWithContentDescription("More").performClick()
+        clickByContentDescription("More")
         waitForText("Health check")
     }
 
     @Test
     fun createIpoThroughForm() {
         waitForText("IPO Manager")
-        composeRule.onNodeWithContentDescription("IPOs").performClick()
+        clickByContentDescription("IPOs")
         waitForText("Add IPO")
         composeRule.onNodeWithText("Add IPO").performClick()
         waitForText("Issue details")
@@ -93,11 +97,11 @@ class CoreFlowUiTest {
         waitForText("IPO Manager")
 
         // Load the sample ledger from Settings.
-        composeRule.onNodeWithContentDescription("More").performClick()
+        clickByContentDescription("More")
         waitForText("Health check")
         scrollListTo("Settings")
         composeRule.onNodeWithText("Settings").performClick()
-        waitForText("Load sample data")
+        waitForText("Appearance")
         scrollListTo("Load sample data")
         composeRule.onNodeWithText("Load sample data").performClick()
         waitForText("Load sample data?")
@@ -106,15 +110,15 @@ class CoreFlowUiTest {
         composeRule.onNodeWithText("OK").performClick()
 
         // Back to the dashboard and verify the sample ledger metrics.
-        composeRule.onNodeWithContentDescription("Back").performClick()
-        composeRule.onNodeWithContentDescription("Home").performClick()
+        clickByContentDescription("Back")
+        clickByContentDescription("Home")
         waitForText("IPO Manager")
         waitForText("52,320.00")
         waitForText("+2,075.00")
         waitForText("25,000.00")
 
         // Reconciliation must be balanced with zero unexplained difference.
-        composeRule.onNodeWithContentDescription("More").performClick()
+        clickByContentDescription("More")
         waitForText("All checks reconciled")
         scrollListTo("Reconciliation")
         composeRule.onNodeWithText("Reconciliation").performClick()
@@ -123,7 +127,7 @@ class CoreFlowUiTest {
         waitForText("₹0.00")
 
         // Reports screen opens from More.
-        composeRule.onNodeWithContentDescription("Back").performClick()
+        clickByContentDescription("Back")
         waitForText("Health check")
         scrollListTo("Reports")
         composeRule.onNodeWithText("Reports").performClick()
