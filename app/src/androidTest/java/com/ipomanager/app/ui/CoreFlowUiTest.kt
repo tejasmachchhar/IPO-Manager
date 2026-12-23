@@ -9,10 +9,12 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.printToString
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ipomanager.app.IpoManagerApp
@@ -44,10 +46,19 @@ class CoreFlowUiTest {
     }
 
     private fun waitForText(text: String, substring: Boolean = false, timeoutMillis: Long = 20_000) {
-        composeRule.waitUntil(timeoutMillis) {
-            composeRule.onAllNodesWithText(text, substring = substring)
-                .fetchSemanticsNodes().isNotEmpty()
+        try {
+            composeRule.waitUntil(timeoutMillis) {
+                composeRule.onAllNodesWithText(text, substring = substring)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (e: Throwable) {
+            val tree = runCatching { composeRule.onRoot(useUnmergedTree = true).printToString() }.getOrElse { "<no tree: $it>" }
+            throw AssertionError("Timed out waiting for text '$text'. Semantics tree:\n$tree", e)
         }
+    }
+
+    private fun clickNav(label: String) {
+        composeRule.onNodeWithTag("nav-$label").performClick()
     }
 
     private fun scrollListTo(text: String) {
@@ -62,23 +73,23 @@ class CoreFlowUiTest {
     fun bottomNavigationOpensCoreScreens() {
         waitForText("IPO Manager")
 
-        clickByContentDescription("IPOs")
+        clickNav("IPOs")
         waitForText("Add IPO")
 
-        clickByContentDescription("Applications")
+        clickNav("Applications")
         waitForText("Add Application")
 
-        clickByContentDescription("Funds")
+        clickNav("Funds")
         waitForText("Record transfer")
 
-        clickByContentDescription("More")
+        clickNav("More")
         waitForText("Health check")
     }
 
     @Test
     fun createIpoThroughForm() {
         waitForText("IPO Manager")
-        clickByContentDescription("IPOs")
+        clickNav("IPOs")
         waitForText("Add IPO")
         composeRule.onNodeWithText("Add IPO").performClick()
         waitForText("Issue details")
@@ -97,7 +108,7 @@ class CoreFlowUiTest {
         waitForText("IPO Manager")
 
         // Load the sample ledger from Settings.
-        clickByContentDescription("More")
+        clickNav("More")
         waitForText("Health check")
         scrollListTo("Settings")
         composeRule.onNodeWithText("Settings").performClick()
@@ -111,14 +122,14 @@ class CoreFlowUiTest {
 
         // Back to the dashboard and verify the sample ledger metrics.
         clickByContentDescription("Back")
-        clickByContentDescription("Home")
+        clickNav("Home")
         waitForText("IPO Manager")
         waitForText("52,320.00")
         waitForText("+2,075.00")
         waitForText("25,000.00")
 
         // Reconciliation must be balanced with zero unexplained difference.
-        clickByContentDescription("More")
+        clickNav("More")
         waitForText("All checks reconciled")
         scrollListTo("Reconciliation")
         composeRule.onNodeWithText("Reconciliation").performClick()
