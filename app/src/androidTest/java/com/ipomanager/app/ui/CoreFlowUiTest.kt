@@ -4,12 +4,13 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -52,7 +53,13 @@ class CoreFlowUiTest {
                     .fetchSemanticsNodes().isNotEmpty()
             }
         } catch (e: Throwable) {
-            val tree = runCatching { composeRule.onRoot(useUnmergedTree = true).printToString() }.getOrElse { "<no tree: $it>" }
+            val roots = runCatching {
+                composeRule.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes()
+            }.getOrElse { emptyList() }
+            val tree = roots.indices.joinToString("\n") { i ->
+                runCatching { composeRule.onAllNodes(isRoot(), useUnmergedTree = true)[i].printToString() }
+                    .getOrElse { "<root $i unavailable: $it>" }
+            }
             throw AssertionError("Timed out waiting for text '$text'. Semantics tree:\n$tree", e)
         }
     }
@@ -99,8 +106,8 @@ class CoreFlowUiTest {
         composeRule.onNodeWithTag("Lot size *").performScrollTo().performTextInput("10")
         composeRule.onNodeWithText("Save").performClick()
 
-        waitForText("UI Smoke IPO")
         waitForText("IPO0001", substring = true)
+        waitForText("UI Smoke IPO")
     }
 
     @Test
@@ -117,7 +124,7 @@ class CoreFlowUiTest {
         composeRule.onNodeWithText("Load sample data").performClick()
         waitForText("Load sample data?")
         composeRule.onNode(hasText("Load sample data") and hasAnyAncestor(isDialog())).performClick()
-        waitForText("Sample data")
+        waitForText("Sample ledger loaded", substring = true)
         composeRule.onNodeWithText("OK").performClick()
 
         // Back to the dashboard and verify the sample ledger metrics.
